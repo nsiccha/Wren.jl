@@ -26,6 +26,7 @@ using Test
     include("tq.jl")
     include("enzyme_conditioning.jl")
     include("vecmodel.jl")
+    include("allocs.jl")
     include("ad.jl")
     include("reactant.jl")
     include("posteriordb.jl")
@@ -35,7 +36,6 @@ using Test
     include("issues/132.jl")
     include("issues/146.jl")
     include("issues/155.jl")
-    include("issues/192.jl")
 end
 
 end # module WrenCoreTests

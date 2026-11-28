@@ -1,75 +1,51 @@
-# PosteriorDB: the seven earnings-height regression fixtures.
-module EarningsCommon
+# PosteriorDB: the seven earnings-height regressions. They share a dataset and differ only
+# in the response and predictors.
+module Earnings
 
 using PosteriorDB
 using Statistics: mean, std
-using ..FlatGaussianRegression: flat_gaussian
+using WrenCore: @wren
+using WrenDists: WrenDists as WD
 
 const data = let
     pdb = PosteriorDB.database()
-    PosteriorDB.load(PosteriorDB.dataset(PosteriorDB.posterior(
-        pdb, "earnings-earn_height",
-    )))
+    PosteriorDB.load(
+        PosteriorDB.dataset(PosteriorDB.posterior(pdb, "earnings-earn_height")),
+    )
 end
 
-function fixture(kind::Symbol)
-    earn, height, male = data["earn"], data["height"], data["male"]
-    N = data["N"]
-    if kind == :earn_height
-        y = earn
-        X = hcat(ones(N), height)
-    elseif kind == :log10earn_height
-        y = log10.(earn)
-        X = hcat(ones(N), height)
-    elseif kind == :logearn_height
-        y = log.(earn)
-        X = hcat(ones(N), height)
-    elseif kind == :logearn_height_male
-        y = log.(earn)
-        X = hcat(ones(N), height, male)
-    elseif kind == :logearn_interaction
-        y = log.(earn)
-        X = hcat(ones(N), height, male, height .* male)
-    elseif kind == :logearn_interaction_z
-        y = log.(earn)
-        zheight = (height .- mean(height)) ./ std(height)
-        X = hcat(ones(N), zheight, male, zheight .* male)
-    elseif kind == :logearn_logheight_male
-        y = log.(earn)
-        X = hcat(ones(N), log.(height), male)
-    else
-        throw(ArgumentError("unknown earnings model: $kind"))
+@wren function earnings_base(y, X)
+    @iid beta ~ WD.Flat() size=size(X, 2)
+    sigma ~ WD.PositiveFlat()
+    mu = X * beta
+    @batch for i in eachindex(y)
+        @observe y[i] ~ WD.Normal(mu[i], sigma)
     end
-    return flat_gaussian(y, X)
+    return nothing
 end
 
-end
+const earn = data["earn"]
+const height = data["height"]
+const male = data["male"]
+const intercept = ones(data["N"])
+const z_height = (height .- mean(height)) ./ std(height)
 
-module EarnHeight
-using ..EarningsCommon: fixture
-const wren_model = fixture(:earn_height)
-end
-module Log10EarnHeight
-using ..EarningsCommon: fixture
-const wren_model = fixture(:log10earn_height)
-end
-module LogEarnHeight
-using ..EarningsCommon: fixture
-const wren_model = fixture(:logearn_height)
-end
-module LogEarnHeightMale
-using ..EarningsCommon: fixture
-const wren_model = fixture(:logearn_height_male)
-end
-module LogEarnInteraction
-using ..EarningsCommon: fixture
-const wren_model = fixture(:logearn_interaction)
-end
-module LogEarnInteractionZ
-using ..EarningsCommon: fixture
-const wren_model = fixture(:logearn_interaction_z)
-end
-module LogEarnLogheightMale
-using ..EarningsCommon: fixture
-const wren_model = fixture(:logearn_logheight_male)
+# earnings-earn_height
+const earn_height = earnings_base(earn, hcat(intercept, height))
+# earnings-log10earn_height
+const log10earn_height = earnings_base(log10.(earn), hcat(intercept, height))
+# earnings-logearn_height
+const logearn_height = earnings_base(log.(earn), hcat(intercept, height))
+# earnings-logearn_height_male
+const logearn_height_male = earnings_base(log.(earn), hcat(intercept, height, male))
+# earnings-logearn_interaction
+const logearn_interaction =
+    earnings_base(log.(earn), hcat(intercept, height, male, height .* male))
+# earnings-logearn_interaction_z
+const logearn_interaction_z =
+    earnings_base(log.(earn), hcat(intercept, z_height, male, z_height .* male))
+# earnings-logearn_logheight_male
+const logearn_logheight_male =
+    earnings_base(log.(earn), hcat(intercept, log.(height), male))
+
 end

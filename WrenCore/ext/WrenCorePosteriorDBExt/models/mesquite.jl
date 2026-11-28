@@ -1,73 +1,79 @@
-# PosteriorDB: six Mesquite mass regressions.
-module MesquiteCommon
+# PosteriorDB: the six Mesquite mass regressions. They share a dataset and differ only in
+# the response and predictors.
+module Mesquite
 
 using PosteriorDB
-using ..FlatGaussianRegression: flat_gaussian
+using WrenCore: @wren
+using WrenDists: WrenDists as WD
 
 const data = let
     pdb = PosteriorDB.database()
-    PosteriorDB.load(PosteriorDB.dataset(PosteriorDB.posterior(
-        pdb, "mesquite-mesquite",
-    )))
+    PosteriorDB.load(PosteriorDB.dataset(PosteriorDB.posterior(pdb, "mesquite-mesquite")))
 end
 
-function fixture(kind::Symbol)
-    d1, d2 = data["diam1"], data["diam2"]
-    canopy, height = data["canopy_height"], data["total_height"]
-    density, group = data["density"], data["group"]
-    weight, N = data["weight"], data["N"]
-    logvolume = log.(d1 .* d2 .* canopy)
-    logarea = log.(d1 .* d2)
-    logshape = log.(d1 ./ d2)
-    if kind == :mesquite
-        y = weight
-        X = hcat(ones(N), d1, d2, canopy, height, density, group)
-    elseif kind == :logmesquite
-        y = log.(weight)
-        X = hcat(ones(N), log.(d1), log.(d2), log.(canopy),
-            log.(height), log.(density), group)
-    elseif kind == :logmesquite_logva
-        y = log.(weight)
-        X = hcat(ones(N), logvolume, logarea, group)
-    elseif kind == :logmesquite_logvas
-        y = log.(weight)
-        X = hcat(ones(N), logvolume, logarea, logshape,
-            log.(height), log.(density), group)
-    elseif kind == :logmesquite_logvash
-        y = log.(weight)
-        X = hcat(ones(N), logvolume, logarea, logshape, log.(height), group)
-    elseif kind == :logmesquite_logvolume
-        y = log.(weight)
-        X = hcat(ones(N), logvolume)
-    else
-        throw(ArgumentError("unknown Mesquite model: $kind"))
+@wren function mesquite_base(y, X)
+    @iid beta ~ WD.Flat() size=size(X, 2)
+    sigma ~ WD.PositiveFlat()
+    mu = X * beta
+    @batch for i in eachindex(y)
+        @observe y[i] ~ WD.Normal(mu[i], sigma)
     end
-    return flat_gaussian(y, X)
+    return nothing
 end
 
-end
+const weight = data["weight"]
+const diam1 = data["diam1"]
+const diam2 = data["diam2"]
+const canopy_height = data["canopy_height"]
+const total_height = data["total_height"]
+const density = data["density"]
+const group = data["group"]
+const intercept = ones(data["N"])
+# Derived predictors used by the `logmesquite_logv*` models.
+const log_volume = log.(diam1 .* diam2 .* canopy_height)
+const log_area = log.(diam1 .* diam2)
+const log_shape = log.(diam1 ./ diam2)
 
-module MesquiteRaw
-using ..MesquiteCommon: fixture
-const wren_model = fixture(:mesquite)
-end
-module LogMesquite
-using ..MesquiteCommon: fixture
-const wren_model = fixture(:logmesquite)
-end
-module LogMesquiteLogVA
-using ..MesquiteCommon: fixture
-const wren_model = fixture(:logmesquite_logva)
-end
-module LogMesquiteLogVAS
-using ..MesquiteCommon: fixture
-const wren_model = fixture(:logmesquite_logvas)
-end
-module LogMesquiteLogVASH
-using ..MesquiteCommon: fixture
-const wren_model = fixture(:logmesquite_logvash)
-end
-module LogMesquiteLogVolume
-using ..MesquiteCommon: fixture
-const wren_model = fixture(:logmesquite_logvolume)
+# mesquite-mesquite
+const mesquite = mesquite_base(
+    weight,
+    hcat(intercept, diam1, diam2, canopy_height, total_height, density, group),
+)
+# mesquite-logmesquite
+const logmesquite = mesquite_base(
+    log.(weight),
+    hcat(
+        intercept,
+        log.(diam1),
+        log.(diam2),
+        log.(canopy_height),
+        log.(total_height),
+        log.(density),
+        group,
+    ),
+)
+# mesquite-logmesquite_logva
+const logmesquite_logva =
+    mesquite_base(log.(weight), hcat(intercept, log_volume, log_area, group))
+# mesquite-logmesquite_logvas
+const logmesquite_logvas = mesquite_base(
+    log.(weight),
+    hcat(
+        intercept,
+        log_volume,
+        log_area,
+        log_shape,
+        log.(total_height),
+        log.(density),
+        group,
+    ),
+)
+# mesquite-logmesquite_logvash
+const logmesquite_logvash = mesquite_base(
+    log.(weight),
+    hcat(intercept, log_volume, log_area, log_shape, log.(total_height), group),
+)
+# mesquite-logmesquite_logvolume
+const logmesquite_logvolume = mesquite_base(log.(weight), hcat(intercept, log_volume))
+
 end
