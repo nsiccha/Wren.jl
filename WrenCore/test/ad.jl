@@ -97,9 +97,8 @@ end
                 x ~ WrenDists.Dirichlet(fill(0.1, 1495))
             end
             start = zeros(1494)
-            source = FromValues(
-                VarNamedTuple(x=TransformedValue(start, AsUnconstrainedVec())),
-            )
+            source =
+                FromValues(VarNamedTuple(x=TransformedValue(start, AsUnconstrainedVec())))
             for adtype in (nothing, AutoEnzyme(; mode=Reverse))
                 result = benchmark_model(
                     simplex_model(),
@@ -121,11 +120,8 @@ end
                 @observe y ~ WrenDists.Normal(x)
             end
             primal = benchmark_model(args_model(0.5); seconds=0.1)
-            enzyme = benchmark_model(
-                args_model(0.5),
-                AutoEnzyme(; mode=Reverse);
-                seconds=0.1,
-            )
+            enzyme =
+                benchmark_model(args_model(0.5), AutoEnzyme(; mode=Reverse); seconds=0.1)
             @test enzyme.vecmodel.sample == primal.vecmodel.sample
         end
 

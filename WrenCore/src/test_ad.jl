@@ -492,11 +492,7 @@ function benchmark_model(
     )
     return benchmark_model(vecmodel; seconds, extras)
 end
-function benchmark_model(
-    vecmodel::VecModel;
-    seconds::Real=1,
-    extras::Bool=false,
-)
+function benchmark_model(vecmodel::VecModel; seconds::Real=1, extras::Bool=false)
     model = vecmodel.model
     params = vecmodel.sample
     vnt_params = parameters(vecmodel, params)
