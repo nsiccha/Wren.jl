@@ -33,29 +33,21 @@ using Test
 using WrenCore
 using WrenDists: WrenDists
 
+# Models that are too slow to test here. prideprejudice_paragraph-ldaK5 has ~15,500
+# parameters, so a single ForwardDiff gradient takes over 30 seconds. It uses the same Wren
+# model as prideprejudice_chapter-ldaK5, which is tested, just with different data.
+const SKIPPED_MODELS = ("prideprejudice_paragraph-ldaK5",)
+
 @testset "posteriordb.jl" begin
     function pride_lda_source(M)
         # A Dirichlet(0.1) prior draw may round a simplex prefix above one in
         # Plaice's inverse transform (Wren.jl #202). Start in vector space.
-        word_init = TransformedValue(zeros(1494), AsUnconstrainedVec())
-        params = VarNamedTuple(
-            phi1=word_init,
-            phi2=word_init,
-            phi3=word_init,
-            phi4=word_init,
-            phi5=word_init,
+        return FromValues(
+            VarNamedTuple(
+                theta=TransformedValue(zeros(4M), AsUnconstrainedVec()),
+                phi=TransformedValue(zeros(5 * 1494), AsUnconstrainedVec()),
+            ),
         )
-        topic_init = TransformedValue(zeros(4), AsUnconstrainedVec())
-        topic_template = zeros(5, M)
-        for m in 1:M
-            params = WrenCore.VarNames.templated_setindex!!(
-                params,
-                topic_init,
-                @vn(theta[:, m]),
-                topic_template,
-            )
-        end
-        return FromValues(params)
     end
 
     covid_point() = vcat(
@@ -130,7 +122,7 @@ using WrenDists: WrenDists
     check_classical(name, dimension, oracle, points; atol=1e-6) =
         check_density_gradient(name, dimension, oracle, points; atol)
 
-    @testset "$name" for name in available_posteriordb_models()
+    @testset "$name" for name in setdiff(available_posteriordb_models(), SKIPPED_MODELS)
         model = posteriordb_model(name)
         # Several models have too many coordinates for ForwardDiff's full
         # Jacobian in the generic smoke test (LSAT has 1000 person effects);
@@ -224,8 +216,8 @@ using WrenDists: WrenDists
 
         function hierarchical_intercept(data, v)
             J = data["J"]
-            alpha_raw, beta, mu_alpha = view(v, 1:J), view(v, (J+1):(J+2)), v[J+3]
-            sigma_alpha, sigma_y = exp(v[J+4]), exp(v[J+5])
+            sigma_alpha, sigma_y, mu_alpha = exp(v[1]), exp(v[2]), v[3]
+            beta, alpha_raw = view(v, 4:5), view(v, 6:(J+5))
             alpha = mu_alpha .+ sigma_alpha .* alpha_raw
             mu =
                 alpha[data["county_idx"]] .+ beta[1] .* data["log_uppm"] .+
@@ -233,52 +225,52 @@ using WrenDists: WrenDists
             return normal_sum(alpha_raw, 0, 1) +
                    normal_sum(beta, 0, 10) +
                    normal_sum(mu_alpha, 0, 10) +
-                   half_normal_scale(v[J+4]) +
-                   half_normal_scale(v[J+5]) +
+                   half_normal_scale(v[1]) +
+                   half_normal_scale(v[2]) +
                    normal_sum(data["log_radon"], mu, sigma_y)
         end
         function partially_pooled(data, v)
             J = data["J"]
-            alpha_raw, mu_alpha = view(v, 1:J), v[J+1]
-            sigma_alpha, sigma_y = exp(v[J+2]), exp(v[J+3])
+            sigma_y, sigma_alpha, mu_alpha = exp(v[1]), exp(v[2]), v[3]
+            alpha_raw = view(v, 4:(J+3))
             alpha = mu_alpha .+ sigma_alpha .* alpha_raw
             return normal_sum(alpha_raw, 0, 1) +
                    normal_sum(mu_alpha, 0, 10) +
-                   half_normal_scale(v[J+2]) +
-                   half_normal_scale(v[J+3]) +
+                   half_normal_scale(v[1]) +
+                   half_normal_scale(v[2]) +
                    normal_sum(data["log_radon"], alpha[data["county_idx"]], sigma_y)
         end
         function variable_intercept(data, v)
             J = data["J"]
-            alpha_raw, beta, mu_alpha = view(v, 1:J), v[J+1], v[J+2]
-            sigma_alpha, sigma_y = exp(v[J+3]), exp(v[J+4])
+            sigma_y, sigma_alpha, mu_alpha, beta = exp(v[1]), exp(v[2]), v[3], v[4]
+            alpha_raw = view(v, 5:(J+4))
             alpha = mu_alpha .+ sigma_alpha .* alpha_raw
             mu = alpha[data["county_idx"]] .+ data["floor_measure"] .* beta
             return normal_sum(alpha_raw, 0, 1) +
                    normal_sum(beta, 0, 10) +
                    normal_sum(mu_alpha, 0, 10) +
-                   half_normal_scale(v[J+3]) +
-                   half_normal_scale(v[J+4]) +
+                   half_normal_scale(v[1]) +
+                   half_normal_scale(v[2]) +
                    normal_sum(data["log_radon"], mu, sigma_y)
         end
         function variable_slope(data, v)
             J = data["J"]
-            alpha, beta_raw, mu_beta = v[1], view(v, 2:(J+1)), v[J+2]
-            sigma_beta, sigma_y = exp(v[J+3]), exp(v[J+4])
+            alpha, sigma_y, sigma_beta, mu_beta = v[1], exp(v[2]), exp(v[3]), v[4]
+            beta_raw = view(v, 5:(J+4))
             beta = mu_beta .+ sigma_beta .* beta_raw
             mu = alpha .+ data["floor_measure"] .* beta[data["county_idx"]]
             return normal_sum(beta_raw, 0, 1) +
                    normal_sum(alpha, 0, 10) +
                    normal_sum(mu_beta, 0, 10) +
-                   half_normal_scale(v[J+3]) +
-                   half_normal_scale(v[J+4]) +
+                   half_normal_scale(v[2]) +
+                   half_normal_scale(v[3]) +
                    normal_sum(data["log_radon"], mu, sigma_y)
         end
         function variable_intercept_slope(data, v)
             J = data["J"]
             sigma_y, sigma_alpha, sigma_beta = exp(v[1]), exp(v[2]), exp(v[3])
-            alpha_raw, beta_raw = view(v, 4:(J+3)), view(v, (J+4):(2J+3))
-            mu_alpha, mu_beta = v[2J+4], v[2J+5]
+            mu_alpha, mu_beta = v[4], v[5]
+            alpha_raw, beta_raw = view(v, 6:(J+5)), view(v, (J+6):(2J+5))
             alpha = mu_alpha .+ sigma_alpha .* alpha_raw
             beta = mu_beta .+ sigma_beta .* beta_raw
             mu =
@@ -293,35 +285,36 @@ using WrenDists: WrenDists
         end
         function county_intercept(data, v)
             J = data["J"]
-            alpha, beta, sigma_y = view(v, 1:J), v[J+1], exp(v[J+2])
+            sigma_y, alpha, beta = exp(v[1]), view(v, 2:(J+1)), v[J+2]
             mu = alpha[data["county_idx"]] .+ beta .* data["floor_measure"]
             return normal_sum(alpha, 0, 10) +
                    normal_sum(beta, 0, 10) +
-                   half_normal_scale(v[J+2]) +
+                   half_normal_scale(v[1]) +
                    normal_sum(data["log_radon"], mu, sigma_y)
         end
 
-        # One oracle and one point per model family.
+        # One oracle and one point per model family. Coordinates follow the order in
+        # which each model declares its parameters, which is that of the Stan program.
         families = (
             (
                 "radon_hierarchical_intercept_noncentered",
                 hierarchical_intercept,
-                J -> vcat(0.05 .* sin.(1:J), [0.08, -0.11], 0.2, log(0.7), log(0.9)),
+                J -> vcat(log(0.7), log(0.9), 0.2, [0.08, -0.11], 0.05 .* sin.(1:J)),
             ),
             (
                 "radon_partially_pooled_noncentered",
                 partially_pooled,
-                J -> vcat(0.05 .* sin.(1:J), 0.2, log(0.7), log(0.9)),
+                J -> vcat(log(0.9), log(0.7), 0.2, 0.05 .* sin.(1:J)),
             ),
             (
                 "radon_variable_intercept_noncentered",
                 variable_intercept,
-                J -> vcat(0.05 .* sin.(1:J), 0.08, 0.2, log(0.7), log(0.9)),
+                J -> vcat(log(0.9), log(0.7), 0.2, 0.08, 0.05 .* sin.(1:J)),
             ),
             (
                 "radon_variable_slope_noncentered",
                 variable_slope,
-                J -> vcat(0.08, 0.05 .* sin.(1:J), 0.2, log(0.7), log(0.9)),
+                J -> vcat(0.08, log(0.9), log(0.7), 0.2, 0.05 .* sin.(1:J)),
             ),
             (
                 "radon_variable_intercept_slope_noncentered",
@@ -330,16 +323,16 @@ using WrenDists: WrenDists
                     log(0.9),
                     log(0.7),
                     log(0.8),
-                    0.04 .* sin.(1:J),
-                    0.04 .* cos.(1:J),
                     0.2,
                     -0.1,
+                    0.04 .* sin.(1:J),
+                    0.04 .* cos.(1:J),
                 ),
             ),
             (
                 "radon_county_intercept",
                 county_intercept,
-                J -> vcat(0.04 .* sin.(1:J), 0.2, log(0.9)),
+                J -> vcat(log(0.9), 0.04 .* sin.(1:J), 0.2),
             ),
         )
         for (variant, family, point_for) in families, dataset in ("radon_mn", "radon_all")
@@ -422,11 +415,11 @@ using WrenDists: WrenDists
             floor_measure = data["floor_measure"]
             y = data["log_radon"]
             function oracle(v)
-                alpha = view(v, 1:J)
-                beta = view(v, (J+1):(J+2))
-                mu_alpha = v[J+3]
-                sigma_alpha = exp(v[J+4])
-                sigma_y = exp(v[J+5])
+                sigma_alpha = exp(v[1])
+                sigma_y = exp(v[2])
+                mu_alpha = v[3]
+                beta = view(v, 4:5)
+                alpha = view(v, 6:(J+5))
                 mu = alpha[county_idx] .+ beta[1] .* log_uppm .+ beta[2] .* floor_measure
                 return normal_sum(alpha, mu_alpha, sigma_alpha) +
                        normal_sum(beta, 0.0, 10.0) +
@@ -434,12 +427,12 @@ using WrenDists: WrenDists
                        half_one(sigma_alpha) +
                        half_one(sigma_y) +
                        normal_sum(y, mu, sigma_y) +
-                       v[J+4] +
-                       v[J+5]
+                       v[1] +
+                       v[2]
             end
             points = [
-                vcat(0.04 .* sin.(1:J), [0.08, -0.11], 0.2, log(0.7), log(0.9)),
-                vcat(0.03 .* cos.(1:J), [-0.05, 0.13], -0.1, log(1.1), log(1.2)),
+                vcat(log(0.7), log(0.9), 0.2, [0.08, -0.11], 0.04 .* sin.(1:J)),
+                vcat(log(1.1), log(1.2), -0.1, [-0.05, 0.13], 0.03 .* cos.(1:J)),
             ]
             check(name, J + 5, oracle, points)
         end
@@ -455,21 +448,21 @@ using WrenDists: WrenDists
             county_idx = data["county_idx"]
             y = data["log_radon"]
             function oracle(v)
-                alpha = view(v, 1:J)
-                mu_alpha = v[J+1]
-                sigma_alpha = exp(v[J+2])
-                sigma_y = exp(v[J+3])
+                sigma_y = exp(v[1])
+                sigma_alpha = exp(v[2])
+                mu_alpha = v[3]
+                alpha = view(v, 4:(J+3))
                 return normal_sum(alpha, mu_alpha, sigma_alpha) +
                        normal_one(mu_alpha, 0.0, 10.0) +
                        half_one(sigma_alpha) +
                        half_one(sigma_y) +
                        normal_sum(y, alpha[county_idx], sigma_y) +
-                       v[J+2] +
-                       v[J+3]
+                       v[1] +
+                       v[2]
             end
             points = [
-                vcat(0.04 .* sin.(1:J), 0.2, log(0.7), log(0.9)),
-                vcat(0.03 .* cos.(1:J), -0.1, log(1.1), log(1.2)),
+                vcat(log(0.9), log(0.7), 0.2, 0.04 .* sin.(1:J)),
+                vcat(log(1.2), log(1.1), -0.1, 0.03 .* cos.(1:J)),
             ]
             check(name, J + 3, oracle, points)
         end
@@ -486,11 +479,11 @@ using WrenDists: WrenDists
             floor_measure = data["floor_measure"]
             y = data["log_radon"]
             function oracle(v)
-                alpha = view(v, 1:J)
-                beta = v[J+1]
-                mu_alpha = v[J+2]
-                sigma_alpha = exp(v[J+3])
-                sigma_y = exp(v[J+4])
+                sigma_y = exp(v[1])
+                sigma_alpha = exp(v[2])
+                mu_alpha = v[3]
+                beta = v[4]
+                alpha = view(v, 5:(J+4))
                 mu = alpha[county_idx] .+ beta .* floor_measure
                 return normal_sum(alpha, mu_alpha, sigma_alpha) +
                        normal_one(beta, 0.0, 10.0) +
@@ -498,12 +491,12 @@ using WrenDists: WrenDists
                        half_one(sigma_alpha) +
                        half_one(sigma_y) +
                        normal_sum(y, mu, sigma_y) +
-                       v[J+3] +
-                       v[J+4]
+                       v[1] +
+                       v[2]
             end
             points = [
-                vcat(0.04 .* sin.(1:J), 0.1, 0.2, log(0.7), log(0.9)),
-                vcat(0.03 .* cos.(1:J), -0.1, -0.2, log(1.1), log(1.2)),
+                vcat(log(0.9), log(0.7), 0.2, 0.1, 0.04 .* sin.(1:J)),
+                vcat(log(1.2), log(1.1), -0.2, -0.1, 0.03 .* cos.(1:J)),
             ]
             check(name, J + 4, oracle, points)
         end
@@ -521,10 +514,10 @@ using WrenDists: WrenDists
             y = data["log_radon"]
             function oracle(v)
                 alpha = v[1]
-                beta = view(v, 2:(J+1))
-                mu_beta = v[J+2]
-                sigma_beta = exp(v[J+3])
-                sigma_y = exp(v[J+4])
+                sigma_y = exp(v[2])
+                sigma_beta = exp(v[3])
+                mu_beta = v[4]
+                beta = view(v, 5:(J+4))
                 mu = alpha .+ beta[county_idx] .* floor_measure
                 return normal_one(alpha, 0.0, 10.0) +
                        normal_sum(beta, mu_beta, sigma_beta) +
@@ -532,12 +525,12 @@ using WrenDists: WrenDists
                        half_one(sigma_beta) +
                        half_one(sigma_y) +
                        normal_sum(y, mu, sigma_y) +
-                       v[J+3] +
-                       v[J+4]
+                       v[2] +
+                       v[3]
             end
             points = [
-                vcat(0.2, 0.04 .* sin.(1:J), 0.1, log(0.7), log(0.9)),
-                vcat(-0.1, 0.03 .* cos.(1:J), -0.2, log(1.1), log(1.2)),
+                vcat(0.2, log(0.9), log(0.7), 0.1, 0.04 .* sin.(1:J)),
+                vcat(-0.1, log(1.2), log(1.1), -0.2, 0.03 .* cos.(1:J)),
             ]
             check(name, J + 4, oracle, points)
         end
@@ -557,10 +550,10 @@ using WrenDists: WrenDists
                 sigma_y = exp(v[1])
                 sigma_alpha = exp(v[2])
                 sigma_beta = exp(v[3])
-                alpha = view(v, 4:(J+3))
-                beta = view(v, (J+4):(2J+3))
-                mu_alpha = v[2J+4]
-                mu_beta = v[2J+5]
+                mu_alpha = v[4]
+                mu_beta = v[5]
+                alpha = view(v, 6:(J+5))
+                beta = view(v, (J+6):(2J+5))
                 mu = alpha[county_idx] .+ beta[county_idx] .* floor_measure
                 return normal_sum(alpha, mu_alpha, sigma_alpha) +
                        normal_sum(beta, mu_beta, sigma_beta) +
@@ -579,19 +572,19 @@ using WrenDists: WrenDists
                     log(0.9),
                     log(0.7),
                     log(0.8),
-                    0.04 .* sin.(1:J),
-                    0.04 .* cos.(1:J),
                     0.2,
                     -0.1,
+                    0.04 .* sin.(1:J),
+                    0.04 .* cos.(1:J),
                 ),
                 vcat(
                     log(1.2),
                     log(1.1),
                     log(0.9),
-                    0.03 .* cos.(1:J),
-                    0.03 .* sin.(1:J),
                     -0.2,
                     0.1,
+                    0.03 .* cos.(1:J),
+                    0.03 .* sin.(1:J),
                 ),
             ]
             check(name, 2J + 5, oracle, points)

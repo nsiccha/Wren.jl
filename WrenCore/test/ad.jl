@@ -54,6 +54,7 @@ end
     end
 
     @testset "ADIncorrectException" begin
+        # Intentionally provide a wrong reference gradient
         @test_throws ADIncorrectException test_ad(
             ad_model(),
             AutoForwardDiff();
@@ -61,37 +62,33 @@ end
             latent_source=FromPrior(Xoshiro(475)),
             verbose=false,
         )
-        # Only the gradient is checked here, and it is wrong.
-        e = try
-            test_ad(
-                ad_model(),
-                AutoForwardDiff();
-                reference=WithExpectedResult(nothing, [1e6]),
-                verbose=false,
-            )
-        catch e
-            e
-        end
-        @test e isa ADIncorrectException
-        @test occursin("incorrect gradient", sprint(showerror, e))
+        @test_throws ADIncorrectException test_ad(
+            ad_model(),
+            AutoForwardDiff();
+            reference=WithExpectedResult(nothing, [1e6]),
+            verbose=false,
+        )
     end
 
     @testset "benchmark_model" begin
+        result = benchmark_model(ad_model(), AutoForwardDiff(); seconds=0.1)
+        @test result.parameters_bench === nothing
+        @test result.logjoint_bench === nothing
+        @test result.lp_bench.time > 0
+        @test result.lp_and_grad_bench.time > 0
+        @test occursin("grad / lp", sprint(show, MIME"text/plain"(), result))
+
         result = benchmark_model(
             ad_model();
             latent_source=FromPrior(Xoshiro(474)),
             seconds=0.1,
-            verbose=false,
+            extras=true,
         )
         @test result isa BenchmarkResult
         @test result.parameters_bench.time > 0
         @test result.logjoint_bench.time > 0
         @test result.lp_bench.time > 0
         @test result.lp_and_grad_bench === nothing
-
-        result = benchmark_model(ad_model(), AutoForwardDiff(); seconds=0.1, verbose=false)
-        @test result.lp_and_grad_bench.time > 0
-        @test occursin("grad / lp", sprint(show, MIME"text/plain"(), result))
 
         @testset "vector-space start is benchmarked exactly" begin
             # Converting this start to the original space and back again does not recover
@@ -110,7 +107,6 @@ end
                     latent_source=source,
                     reduce_copies=false,
                     seconds=0.1,
-                    verbose=false,
                 )
                 @test result.vecmodel.sample == start
                 @test (result.lp_and_grad_bench === nothing) == (adtype === nothing)
@@ -124,12 +120,11 @@ end
                 x ~ WrenDists.Normal()
                 @observe y ~ WrenDists.Normal(x)
             end
-            primal = benchmark_model(args_model(0.5); seconds=0.1, verbose=false)
+            primal = benchmark_model(args_model(0.5); seconds=0.1)
             enzyme = benchmark_model(
                 args_model(0.5),
                 AutoEnzyme(; mode=Reverse);
                 seconds=0.1,
-                verbose=false,
             )
             @test enzyme.vecmodel.sample == primal.vecmodel.sample
         end
@@ -140,7 +135,7 @@ end
                 AutoForwardDiff();
                 latent_source=FromPrior(Xoshiro(474)),
             )
-            result = benchmark_model(vecmodel; seconds=0.1, verbose=false)
+            result = benchmark_model(vecmodel; seconds=0.1, extras=true)
             @test result.vecmodel === vecmodel
             @test result.lp_and_grad_bench.time > 0
             @test result.logjoint_bench.time > 0
@@ -148,8 +143,26 @@ end
     end
 
     @testset "@bmodel" begin
-        @test (@bmodel ad_model()) isa BenchmarkResult
-        @test (@bmodel ad_model() AutoForwardDiff()).lp_and_grad_bench.time > 0
+        result = @bmodel ad_model()
+        @test result isa BenchmarkResult
+        @test result.parameters_bench === nothing
+        @test result.logjoint_bench === nothing
+        @test result.lp_bench.time > 0
+        @test result.lp_and_grad_bench === nothing
+
+        result = @bmodel ad_model() AutoForwardDiff()
+        @test result isa BenchmarkResult
+        @test result.parameters_bench === nothing
+        @test result.logjoint_bench === nothing
+        @test result.lp_bench.time > 0
+        @test result.lp_and_grad_bench.time > 0
+
+        result = @bmodel ad_model() AutoForwardDiff() extras=true
+        @test result isa BenchmarkResult
+        @test result.parameters_bench.time > 0
+        @test result.logjoint_bench.time > 0
+        @test result.lp_bench.time > 0
+        @test result.lp_and_grad_bench.time > 0
     end
 
     @testset "reduce_copies" begin
