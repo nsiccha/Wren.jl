@@ -3,14 +3,14 @@
   "line": {
     "repo": "nsiccha/Wren.jl",
     "ref": "dogfood",
-    "sha": "d9cb0eeff79e15214b1baa62390213329b800866"
+    "sha": "2195296b02e4ad59bf8f535eeaeb4631c8e5b89d"
   },
   "upstream": {
     "repo": "JuliaBayes/Wren.jl",
     "ref": "main",
-    "sha": "1b0f9de63348b79c7bd59150c9921d3a30bed652"
+    "sha": "d0f01adfcee107404326a2c31acc010a8524247f"
   },
-  "prepared_at": "2026-11-28T21:31:19Z",
+  "prepared_at": "2026-12-05T16:45:00Z",
   "problems": [
     {
       "id": "bernoulli-logit-tails",
@@ -189,14 +189,15 @@
         "branch": "dogfood",
         "commits": [
           {
-            "sha": "6283303c00ff612fff676823b24c6365fa1809d5",
+            "sha": "de430d2f3f57782fc9c5de4f053ace7a10878507",
             "title": "Benchmark models at their exact vector start",
             "original": [
-              "6283303c00ff612fff676823b24c6365fa1809d5"
+              "6283303c00ff612fff676823b24c6365fa1809d5",
+              "27a144895f9c65a6821c4ad628f86be28e8cb0a2"
             ]
           }
         ],
-        "why_together": "One cherry-pick preserves the start, supports benchmarking a prepared VecModel, and includes docs and seeded cross-backend regression tests."
+        "why_together": "One commit on upstream main preserves the start, adds a method that benchmarks a prepared VecModel, forwards `reduce_copies`, and includes docs and seeded cross-backend regression tests. It is the original commit rebased onto the `extras` keyword of the benchmarking interface reworked upstream in pull request 373, and formatted to pass upstream's formatter check. The original still applies textually but passes the removed `verbose` keyword."
       },
       "depends_on": [],
       "requires": [],
@@ -236,12 +237,21 @@
           "result": "passed",
           "julia": "1.13.0",
           "detail": "The AD utility suite passed within a focused run in which 95 of 95 assertions passed. The draft's 1,494-coordinate example changed by up to 8.881784197001252e-16 on upstream main at 1b0f9de and by exactly 0.0 on dogfood."
+        },
+        {
+          "base": "2195296b02e4ad59bf8f535eeaeb4631c8e5b89d",
+          "tests": [
+            "WrenCore/test/ad.jl"
+          ],
+          "result": "passed",
+          "julia": "1.13.1",
+          "detail": "The AD utility suite passed, 45 of 45 assertions, with the commit's code, and its files pass upstream's formatter check (JuliaFormatter 2.14.12). The draft's 1,494-coordinate example changed by up to 8.881784197001252e-16 on upstream main at d0f01ad and by exactly 0.0 on dogfood. Julia 1.13.1, Enzyme 0.13.221, Plaice 0.1.6, PosteriorDB 0.7.1."
         }
       ],
       "draft": {
         "title": "benchmark_model changes an explicitly supplied unconstrained starting vector",
-        "prepared_at": "2026-11-28T21:31:19Z",
-        "body": "On Wren main at `1b0f9de63348b79c7bd59150c9921d3a30bed652`, the model-level benchmark obtains original-space parameters and then vectorises them again. On a simplex, that round trip can change individual coordinates of a start the caller already supplied in unconstrained space.\n\n```julia\nusing WrenCore\nimport WrenDists\n\n@wren function simplex_prior()\n    x ~ WrenDists.Dirichlet(fill(0.1, 1495))\nend\n\nstart = zeros(1494)\nsource = FromValues(VarNamedTuple(x=TransformedValue(start, AsUnconstrainedVec())))\nr = benchmark_model(simplex_prior(); latent_source=source, verbose=false, seconds=0.01)\n@show maximum(abs.(r.vecmodel.sample .- start))\n@assert r.vecmodel.sample == start\n```\n\nOn Julia 1.13.0 running the example on upstream main produced a maximum absolute difference of 8.881784197001252e-16. Preserving the supplied vector gave exactly 0.0.\n\nExpected: the benchmark evaluates the density and gradient at the exact supplied vector, including when the caller compares AD backends. Taking the vector directly also avoids applying the model-to-vector simplex transform a second time. The separate sparse-prior-draw failure is tracked in #202."
+        "prepared_at": "2026-12-05T16:45:00Z",
+        "body": "On Wren main at `d0f01adfcee107404326a2c31acc010a8524247f`, the model-level benchmark obtains original-space parameters and then vectorises them again. On a simplex, that round trip can change individual coordinates of a start the caller already supplied in unconstrained space.\n\n```julia\nusing WrenCore\nimport WrenDists\n\n@wren function simplex_prior()\n    x ~ WrenDists.Dirichlet(fill(0.1, 1495))\nend\n\nstart = zeros(1494)\nsource = FromValues(VarNamedTuple(x=TransformedValue(start, AsUnconstrainedVec())))\nr = benchmark_model(simplex_prior(); latent_source=source, seconds=0.01)\n@show maximum(abs.(r.vecmodel.sample .- start))\n@assert r.vecmodel.sample == start\n```\n\nOn Julia 1.13.1 running the example on upstream main produced a maximum absolute difference of 8.881784197001252e-16. Preserving the supplied vector gave exactly 0.0.\n\nExpected: the benchmark evaluates the density and gradient at the exact supplied vector, including when the caller compares AD backends. Taking the vector directly also avoids applying the model-to-vector simplex transform a second time. The separate sparse-prior-draw failure is tracked in #202."
       }
     },
     {
@@ -293,6 +303,15 @@
           "result": "not-run",
           "julia": "1.13.0",
           "detail": "The example was not executed on this revision. Its text is unchanged since the revision validated on 21 November 2026."
+        },
+        {
+          "base": "2195296b02e4ad59bf8f535eeaeb4631c8e5b89d",
+          "tests": [
+            "docs/src/tutorials/distributions.md"
+          ],
+          "result": "not-run",
+          "julia": "1.13.1",
+          "detail": "The example was not executed on this revision. Its commit applies to upstream main at d0f01ad without conflicts."
         }
       ]
     },
@@ -358,6 +377,15 @@
           "result": "passed",
           "julia": "1.13.0",
           "detail": "The whole file passed: 1,034 of 1,034 assertions, run in six shards. It covers a smoke test of each of the 142 registered models and the density and native Enzyme gradient checks of every model group. No sampler or optimiser was run. Julia 1.13.0, Enzyme 0.13.221, Plaice 0.1.5, PosteriorDB 0.7.1."
+        },
+        {
+          "base": "0352759064b4190afc9051a12b7a44c31e9ceb89",
+          "tests": [
+            "WrenCore/test/posteriordb.jl"
+          ],
+          "result": "passed",
+          "julia": "1.13.1",
+          "detail": "The whole file passed: 1,025 of 1,025 assertions in one process. It covers a smoke test of the registered models and the density and native Enzyme gradient checks of every model group, written from the Stan programs. No sampler or optimiser was run. It ran on the line at 0352759; the line's two later merges change only the layout of two AD utility files. Julia 1.13.1, Enzyme 0.13.221, Plaice 0.1.6, PosteriorDB 0.7.1."
         }
       ]
     },
@@ -423,6 +451,15 @@
           "result": "passed",
           "julia": "1.13.0",
           "detail": "The whole file passed: 1,034 of 1,034 assertions, run in six shards. It covers a smoke test of each of the 142 registered models and the density and native Enzyme gradient checks of every model group. No sampler or optimiser was run. Julia 1.13.0, Enzyme 0.13.221, Plaice 0.1.5, PosteriorDB 0.7.1."
+        },
+        {
+          "base": "0352759064b4190afc9051a12b7a44c31e9ceb89",
+          "tests": [
+            "WrenCore/test/posteriordb.jl"
+          ],
+          "result": "passed",
+          "julia": "1.13.1",
+          "detail": "The whole file passed: 1,025 of 1,025 assertions in one process. It covers a smoke test of the registered models and the density and native Enzyme gradient checks of every model group, written from the Stan programs. No sampler or optimiser was run. It ran on the line at 0352759; the line's two later merges change only the layout of two AD utility files. Julia 1.13.1, Enzyme 0.13.221, Plaice 0.1.6, PosteriorDB 0.7.1."
         }
       ]
     },
@@ -488,6 +525,15 @@
           "result": "passed",
           "julia": "1.13.0",
           "detail": "The whole file passed: 1,034 of 1,034 assertions, run in six shards. It covers a smoke test of each of the 142 registered models and the density and native Enzyme gradient checks of every model group. No sampler or optimiser was run. Julia 1.13.0, Enzyme 0.13.221, Plaice 0.1.5, PosteriorDB 0.7.1."
+        },
+        {
+          "base": "0352759064b4190afc9051a12b7a44c31e9ceb89",
+          "tests": [
+            "WrenCore/test/posteriordb.jl"
+          ],
+          "result": "passed",
+          "julia": "1.13.1",
+          "detail": "The whole file passed: 1,025 of 1,025 assertions in one process. It covers a smoke test of the registered models and the density and native Enzyme gradient checks of every model group, written from the Stan programs. No sampler or optimiser was run. It ran on the line at 0352759; the line's two later merges change only the layout of two AD utility files. Julia 1.13.1, Enzyme 0.13.221, Plaice 0.1.6, PosteriorDB 0.7.1."
         }
       ]
     },
@@ -553,6 +599,15 @@
           "result": "passed",
           "julia": "1.13.0",
           "detail": "The whole file passed: 1,034 of 1,034 assertions, run in six shards. It covers a smoke test of each of the 142 registered models and the density and native Enzyme gradient checks of every model group. No sampler or optimiser was run. Julia 1.13.0, Enzyme 0.13.221, Plaice 0.1.5, PosteriorDB 0.7.1."
+        },
+        {
+          "base": "0352759064b4190afc9051a12b7a44c31e9ceb89",
+          "tests": [
+            "WrenCore/test/posteriordb.jl"
+          ],
+          "result": "passed",
+          "julia": "1.13.1",
+          "detail": "The whole file passed: 1,025 of 1,025 assertions in one process. It covers a smoke test of the registered models and the density and native Enzyme gradient checks of every model group, written from the Stan programs. No sampler or optimiser was run. It ran on the line at 0352759; the line's two later merges change only the layout of two AD utility files. Julia 1.13.1, Enzyme 0.13.221, Plaice 0.1.6, PosteriorDB 0.7.1."
         }
       ]
     },
@@ -618,6 +673,15 @@
           "result": "passed",
           "julia": "1.13.0",
           "detail": "The whole file passed: 1,034 of 1,034 assertions, run in six shards. It covers a smoke test of each of the 142 registered models and the density and native Enzyme gradient checks of every model group. No sampler or optimiser was run. Julia 1.13.0, Enzyme 0.13.221, Plaice 0.1.5, PosteriorDB 0.7.1."
+        },
+        {
+          "base": "0352759064b4190afc9051a12b7a44c31e9ceb89",
+          "tests": [
+            "WrenCore/test/posteriordb.jl"
+          ],
+          "result": "passed",
+          "julia": "1.13.1",
+          "detail": "The whole file passed: 1,025 of 1,025 assertions in one process. It covers a smoke test of the registered models and the density and native Enzyme gradient checks of every model group, written from the Stan programs. No sampler or optimiser was run. It ran on the line at 0352759; the line's two later merges change only the layout of two AD utility files. Julia 1.13.1, Enzyme 0.13.221, Plaice 0.1.6, PosteriorDB 0.7.1."
         }
       ]
     },
@@ -687,6 +751,15 @@
           "result": "passed",
           "julia": "1.13.0",
           "detail": "The whole file passed: 1,034 of 1,034 assertions, run in six shards. It covers a smoke test of each of the 142 registered models and the density and native Enzyme gradient checks of every model group. No sampler or optimiser was run. Julia 1.13.0, Enzyme 0.13.221, Plaice 0.1.5, PosteriorDB 0.7.1."
+        },
+        {
+          "base": "0352759064b4190afc9051a12b7a44c31e9ceb89",
+          "tests": [
+            "WrenCore/test/posteriordb.jl"
+          ],
+          "result": "passed",
+          "julia": "1.13.1",
+          "detail": "The whole file passed: 1,025 of 1,025 assertions in one process. It covers a smoke test of the registered models and the density and native Enzyme gradient checks of every model group, written from the Stan programs. No sampler or optimiser was run. It ran on the line at 0352759; the line's two later merges change only the layout of two AD utility files. Julia 1.13.1, Enzyme 0.13.221, Plaice 0.1.6, PosteriorDB 0.7.1."
         }
       ]
     },
@@ -756,6 +829,15 @@
           "result": "passed",
           "julia": "1.13.0",
           "detail": "The whole file passed: 1,034 of 1,034 assertions, run in six shards. It covers a smoke test of each of the 142 registered models and the density and native Enzyme gradient checks of every model group. No sampler or optimiser was run. Julia 1.13.0, Enzyme 0.13.221, Plaice 0.1.5, PosteriorDB 0.7.1."
+        },
+        {
+          "base": "0352759064b4190afc9051a12b7a44c31e9ceb89",
+          "tests": [
+            "WrenCore/test/posteriordb.jl"
+          ],
+          "result": "passed",
+          "julia": "1.13.1",
+          "detail": "The whole file passed: 1,025 of 1,025 assertions in one process. It covers a smoke test of the registered models and the density and native Enzyme gradient checks of every model group, written from the Stan programs. No sampler or optimiser was run. It ran on the line at 0352759; the line's two later merges change only the layout of two AD utility files. Julia 1.13.1, Enzyme 0.13.221, Plaice 0.1.6, PosteriorDB 0.7.1."
         }
       ]
     },
@@ -768,8 +850,8 @@
       "upstream_refs": [],
       "draft": {
         "title": "nuts: report each chain's gradient evaluations (leapfrog steps and a running total)",
-        "body": "A chain returned by `nuts` gives no way to tell how many gradient evaluations it used.\n\nOn Wren main at `1b0f9de63348b79c7bd59150c9921d3a30bed652`, `_nuts_stats` in `Wren/src/samplers/nuts.jl` stores six sampler statistics for each iteration: `step_size`, `tree_depth`, `is_divergent`, `is_max_depth`, `acceptance_rate` and `log_density`. Three things are missing for counting work:\n\n- DynamicHMC's tree statistics also hold `steps`, the leapfrog steps of the transition, each of which evaluates the gradient once. `nuts` does not copy it, and `tree_depth` only bounds it.\n- `DynamicHMC.mcmc_with_warmup` does not return the warm-up iterations, so their steps cannot be added up afterwards.\n- The initial step-size search evaluates the gradient as well, and records that nowhere.\n\nSo the cost of a chain before its first retained draw cannot be recovered from the result, and the cost of the retained draws only within the bound that `tree_depth` gives. Comparing samplers, or settings of one sampler, by gradient evaluations per effective sample needs both numbers.\n\n**Proposed change.** Store two more extras for each iteration:\n\n- `n_steps`: the leapfrog steps of that transition.\n- `n_gradient_evaluations`: the chain's running total of gradient evaluations up to and including that iteration. It is counted from the chain's first evaluation, so it includes the initial point, the initial step-size search and warm-up.\n\nWith these, the work of each chain before and during the retained draws is:\n\n```julia\nchain = nuts(model, 1000, 4; progress=false)\nn = chain[:n_gradient_evaluations]\ns = chain[:n_steps]\nbefore = n[1, :] .- s[1, :]   # initialisation and warm-up\nduring = sum(s; dims=1)       # retained draws\n```\n\nThe counts can be exact without any change to DynamicHMC: each chain samples through a small wrapper around its `VecModel` that forwards the LogDensityProblems interface and increments a counter in `logdensity_and_gradient`. The total at the end, minus the steps of the retained draws, is the work done before them. This makes LogDensityProblems a direct dependency of Wren. The gradient evaluations made once per call while the `VecModel` is prepared, before any chain starts, are not counted.\n\nSampling does not change. In a test on the eight-schools model, the draws and the six existing statistics were bit-identical with and without the change for the same seed.\n\nA branch with the change, regression tests (including one that checks the count exactly) and a tutorial section is at https://github.com/nsiccha/Wren.jl/tree/nuts-gradient-counts, as the single commit `39a5f02eeba8457b779b24c31af8bfa82e299933`. It applies to main without conflicts.",
-        "prepared_at": "2026-11-28T21:31:19Z"
+        "body": "A chain returned by `nuts` gives no way to tell how many gradient evaluations it used.\n\nOn Wren main at `d0f01adfcee107404326a2c31acc010a8524247f`, `_nuts_stats` in `Wren/src/samplers/nuts.jl` stores six sampler statistics for each iteration: `step_size`, `tree_depth`, `is_divergent`, `is_max_depth`, `acceptance_rate` and `log_density`. Three things are missing for counting work:\n\n- DynamicHMC's tree statistics also hold `steps`, the leapfrog steps of the transition, each of which evaluates the gradient once. `nuts` does not copy it, and `tree_depth` only bounds it.\n- `DynamicHMC.mcmc_with_warmup` does not return the warm-up iterations, so their steps cannot be added up afterwards.\n- The initial step-size search evaluates the gradient as well, and records that nowhere.\n\nSo the cost of a chain before its first retained draw cannot be recovered from the result, and the cost of the retained draws only within the bound that `tree_depth` gives. Comparing samplers, or settings of one sampler, by gradient evaluations per effective sample needs both numbers.\n\n**Proposed change.** Store two more extras for each iteration:\n\n- `n_steps`: the leapfrog steps of that transition.\n- `n_gradient_evaluations`: the chain's running total of gradient evaluations up to and including that iteration. It is counted from the chain's first evaluation, so it includes the initial point, the initial step-size search and warm-up.\n\nWith these, the work of each chain before and during the retained draws is:\n\n```julia\nchain = nuts(model, 1000, 4; progress=false)\nn = chain[:n_gradient_evaluations]\ns = chain[:n_steps]\nbefore = n[1, :] .- s[1, :]   # initialisation and warm-up\nduring = sum(s; dims=1)       # retained draws\n```\n\nThe counts can be exact without any change to DynamicHMC: each chain samples through a small wrapper around its `VecModel` that forwards the LogDensityProblems interface and increments a counter in `logdensity_and_gradient`. The total at the end, minus the steps of the retained draws, is the work done before them. This makes LogDensityProblems a direct dependency of Wren. The gradient evaluations made once per call while the `VecModel` is prepared, before any chain starts, are not counted.\n\nSampling does not change. In a test on the eight-schools model, the draws and the six existing statistics were bit-identical with and without the change for the same seed.\n\nA branch with the change, regression tests (including one that checks the count exactly) and a tutorial section is at https://github.com/nsiccha/Wren.jl/tree/nuts-gradient-counts, as the single commit `39a5f02eeba8457b779b24c31af8bfa82e299933`.",
+        "prepared_at": "2026-12-05T16:45:00Z"
       },
       "fix": {
         "branch": "nuts-gradient-counts",
@@ -782,7 +864,7 @@
             ]
           }
         ],
-        "why_together": "One commit on upstream main adds the counting wrapper, the two extras, their documentation, the Wren 0.1.1 changelog entry and the regression tests."
+        "why_together": "One commit on upstream main adds the counting wrapper, the two extras, their documentation, the Wren 0.1.1 changelog entry and the regression tests. On upstream main at d0f01ad it conflicts only in the version line of `Wren/Project.toml` and the changelog heading of `Wren/HISTORY.md`, since upstream has moved to Wren 0.2.2. The dogfood line keeps upstream's version and lists the change under Unreleased."
       },
       "depends_on": [],
       "requires": [],
@@ -795,6 +877,74 @@
           "result": "not-run",
           "julia": "1.13.0",
           "detail": "The sampler tests were not run on this revision. Checked here, within a focused run in which 95 of 95 assertions passed: the counting wrapper forwards the log density and its gradient unchanged and counts each gradient call exactly once. On the commit itself, `Wren/test/nuts.jl` passed 42 of 42 on 27 November 2026, including an exact count, and the draws and existing statistics of the eight-schools model were bit-identical with and without the change for the same seed."
+        },
+        {
+          "base": "2195296b02e4ad59bf8f535eeaeb4631c8e5b89d",
+          "tests": [
+            "Wren/test/nuts.jl"
+          ],
+          "result": "not-run",
+          "julia": "1.13.1",
+          "detail": "The sampler tests were not run on this revision. Checked here, within a focused run in which 36 of 36 assertions passed: the counting wrapper forwards the log density and its gradient unchanged and counts each gradient call exactly once. Upstream has not changed the sampler sources since the commit was validated on 27 November 2026."
+        }
+      ]
+    },
+    {
+      "id": "ldak5-dirichlet-concentrations",
+      "role": "fix",
+      "title": "The ldaK5 PosteriorDB models use unit Dirichlet priors instead of the data's concentrations",
+      "summary": "Since pull request 405, `prideprejudice_chapter-ldaK5` and `prideprejudice_paragraph-ldaK5` give every topic and word distribution a `Dirichlet(ones(...))` prior. The ldaK5 Stan program reads both concentrations from the data, where every entry is 0.1, so the two Wren models target a different posterior: at the line's test point the chapter model's log density was -248111.84 against -260342.86 from the Stan program. ldaK2 fixes both concentrations at one and is unaffected. With the correct concentrations, prior draws of the 1,495-word simplices can fail VecModel construction or give an infinite density (see issue 202), so the line's PosteriorDB tests start these two models from a vector-space point. With the corrected priors, upstream's own smoke test of the chapter model fails for the same reason, so the fix includes a second commit that starts that test at the origin of the unconstrained vector.",
+      "repairs": [],
+      "upstream_refs": [
+        {
+          "url": "https://github.com/JuliaBayes/Wren.jl/pull/405",
+          "relation": "related"
+        },
+        {
+          "url": "https://github.com/JuliaBayes/Wren.jl/issues/202",
+          "relation": "related"
+        }
+      ],
+      "fix": {
+        "branch": "dogfood",
+        "commits": [
+          {
+            "sha": "2632f25cb3223b854c4e6bd68e8b0c23de20ea0c",
+            "title": "Use the data's Dirichlet concentrations in the ldaK5 PosteriorDB models",
+            "original": [
+              "2632f25cb3223b854c4e6bd68e8b0c23de20ea0c"
+            ]
+          },
+          {
+            "sha": "62cdfcba2bd08a2fb31de66142ddc9c176b7fedc",
+            "title": "Start the ldaK5 smoke test at the vector-space origin",
+            "original": [
+              "62cdfcba2bd08a2fb31de66142ddc9c176b7fedc"
+            ]
+          }
+        ],
+        "why_together": "Two commits on upstream main. The first passes the data's `alpha` and `beta` to the shared LDA model for ldaK5 and ones for ldaK2. With only the first, upstream's smoke test of `prideprejudice_chapter-ldaK5` fails, because the log density at its prior-draw vector is infinite; the second starts that test at the origin of the unconstrained vector."
+      },
+      "depends_on": [],
+      "requires": [],
+      "validation": [
+        {
+          "base": "0352759064b4190afc9051a12b7a44c31e9ceb89",
+          "tests": [
+            "WrenCore/test/posteriordb.jl"
+          ],
+          "result": "passed",
+          "julia": "1.13.1",
+          "detail": "The ldaK5 densities match a log density written from the Stan program with the data's concentrations: the chapter model in value and in the gradient at six coordinates, the paragraph model in value. Without the commit both differed (chapter -248111.84 against -260342.86, paragraph -257676.80 against -282922.69). The whole file passed, 1,025 of 1,025 assertions, and a focused check compared the chapter model's log joint with the Stan priors at 0.1 and 1. Julia 1.13.1, Enzyme 0.13.221, Plaice 0.1.6, PosteriorDB 0.7.1."
+        },
+        {
+          "base": "62cdfcba2bd08a2fb31de66142ddc9c176b7fedc",
+          "tests": [
+            "WrenCore/test/posteriordb.jl"
+          ],
+          "result": "passed",
+          "julia": "1.13.1",
+          "detail": "Upstream's own PosteriorDB test file passed on upstream main at d0f01ad with both commits, 426 of 426 assertions. With the first commit alone, its smoke test of `prideprejudice_chapter-ldaK5` failed: the log density at the StableRNG(468) vector was Inf, while the same code with unit concentrations gave -259169.23 and a finite gradient. Both commits pass upstream's formatter check (JuliaFormatter 2.14.12). Julia 1.13.1, Enzyme 0.13.221, Plaice 0.1.6, PosteriorDB 0.7.1."
         }
       ]
     }
