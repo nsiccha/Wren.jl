@@ -3,14 +3,14 @@
   "line": {
     "repo": "nsiccha/Wren.jl",
     "ref": "dogfood",
-    "sha": "2195296b02e4ad59bf8f535eeaeb4631c8e5b89d"
+    "sha": "ba79945ddb99047c7fc04940db7f9f4122b1d98e"
   },
   "upstream": {
     "repo": "JuliaBayes/Wren.jl",
     "ref": "main",
-    "sha": "d0f01adfcee107404326a2c31acc010a8524247f"
+    "sha": "0be02ad3cd2d677bb0751953b36594a4f6f89538"
   },
-  "prepared_at": "2026-12-05T16:45:00Z",
+  "prepared_at": "2026-12-12T16:58:21Z",
   "problems": [
     {
       "id": "bernoulli-logit-tails",
@@ -246,6 +246,25 @@
           "result": "passed",
           "julia": "1.13.1",
           "detail": "The AD utility suite passed, 45 of 45 assertions, with the commit's code, and its files pass upstream's formatter check (JuliaFormatter 2.14.12). The draft's 1,494-coordinate example changed by up to 8.881784197001252e-16 on upstream main at d0f01ad and by exactly 0.0 on dogfood. Julia 1.13.1, Enzyme 0.13.221, Plaice 0.1.6, PosteriorDB 0.7.1."
+        },
+        {
+          "base": "de430d2f3f57782fc9c5de4f053ace7a10878507",
+          "tests": [
+            "WrenCore/test/ad.jl"
+          ],
+          "result": "passed",
+          "julia": "1.13.0",
+          "detail": "The AD suite passed all 45 assertions on main at 0be02ad with only de430d2 applied. The touched files passed JuliaFormatter 2.14.12."
+        },
+        {
+          "base": "ba79945ddb99047c7fc04940db7f9f4122b1d98e",
+          "tests": [
+            "WrenCore/test/ad.jl",
+            "Exact vector start with and without extras"
+          ],
+          "result": "passed",
+          "julia": "1.13.0",
+          "detail": "The AD suite passed 45 of 45 assertions. With 1,494 zero coordinates the maximum absolute displacement was 8.881784197001252e-16 on unmodified upstream 0be02ad and 0.0 on the fork. Both settings of extras preserved the start."
         }
       ],
       "draft": {
@@ -312,6 +331,15 @@
           "result": "not-run",
           "julia": "1.13.1",
           "detail": "The example was not executed on this revision. Its commit applies to upstream main at d0f01ad without conflicts."
+        },
+        {
+          "base": "e8700100fa683b306ba4ac791c04e5d44256e591",
+          "tests": [
+            "docs/src/tutorials/distributions.md (variance_prior example)"
+          ],
+          "result": "passed",
+          "julia": "1.13.0",
+          "detail": "Ran the example from e870010 with WrenCore and WrenDists from main at 0be02ad and Distributions. The variance draw was positive. The full documentation build was outside this check."
         }
       ]
     },
@@ -324,7 +352,11 @@
       "upstream_refs": [
         {
           "url": "https://github.com/JuliaBayes/Wren.jl/pull/198",
-          "relation": "fixes"
+          "relation": "related"
+        },
+        {
+          "url": "https://github.com/JuliaBayes/Wren.jl/pull/428",
+          "relation": "related"
         }
       ],
       "fix": {
@@ -338,15 +370,15 @@
             ]
           }
         ],
-        "why_together": "The existing #198 review commit contains the model repair and the Stan-based regression. It applies on the discrete model base listed below."
+        "why_together": "The original discrete-model commit groups the IOHMM tie, Gaussian HMM emission and IRT scaling corrections with their numerical tests. The IOHMM moved out of #198. Draft #428 now uses logsumexp for its recursion. The tie regression on the fork exercises the original implementation with its symmetric log-add-exp."
       },
       "depends_on": [],
       "requires": [
         {
           "name": "Discrete PosteriorDB model definitions",
-          "repo": "JuliaBayes/Wren.jl",
+          "repo": "nsiccha/Wren.jl",
           "sha": "00c407bcec91bff333b85f19f9d3aeb829a14254",
-          "why": "The models and their original regression suite were introduced on PR #198. Apply the correction on that model base, or take the complete PR."
+          "why": "Use the indicated parent of the fork commit. The December 8 split changed the model files and the tests on the open pull requests."
         }
       ],
       "validation": [
@@ -398,7 +430,7 @@
       "upstream_refs": [
         {
           "url": "https://github.com/JuliaBayes/Wren.jl/pull/198",
-          "relation": "fixes"
+          "relation": "related"
         }
       ],
       "fix": {
@@ -412,15 +444,15 @@
             ]
           }
         ],
-        "why_together": "The existing #198 review commit contains the model repair and the Stan-based regression. It applies on the discrete model base listed below."
+        "why_together": "The original discrete-model commit groups the IOHMM tie, Gaussian HMM emission and IRT scaling corrections with their numerical tests. The Gaussian HMM is absent from both the reduced #198 and its follow-up #428. The fork retains the model and its regression test."
       },
       "depends_on": [],
       "requires": [
         {
           "name": "Discrete PosteriorDB model definitions",
-          "repo": "JuliaBayes/Wren.jl",
+          "repo": "nsiccha/Wren.jl",
           "sha": "00c407bcec91bff333b85f19f9d3aeb829a14254",
-          "why": "The models and their original regression suite were introduced on PR #198. Apply the correction on that model base, or take the complete PR."
+          "why": "Use the indicated parent of the fork commit. The December 8 split changed the model files and the tests on the open pull requests."
         }
       ],
       "validation": [
@@ -472,6 +504,10 @@
       "upstream_refs": [
         {
           "url": "https://github.com/JuliaBayes/Wren.jl/pull/198",
+          "relation": "related"
+        },
+        {
+          "url": "https://github.com/JuliaBayes/Wren.jl/pull/428",
           "relation": "fixes"
         }
       ],
@@ -486,15 +522,15 @@
             ]
           }
         ],
-        "why_together": "The existing #198 review commit contains the model repair and the Stan-based regression. It applies on the discrete model base listed below."
+        "why_together": "The original discrete-model commit groups the IOHMM tie, Gaussian HMM emission and IRT scaling corrections with their numerical tests. The three latent-regression models moved out of #198 into draft #428, where the covariates are also divided by twice their sample standard deviation."
       },
       "depends_on": [],
       "requires": [
         {
           "name": "Discrete PosteriorDB model definitions",
-          "repo": "JuliaBayes/Wren.jl",
+          "repo": "nsiccha/Wren.jl",
           "sha": "00c407bcec91bff333b85f19f9d3aeb829a14254",
-          "why": "The models and their original regression suite were introduced on PR #198. Apply the correction on that model base, or take the complete PR."
+          "why": "Use the indicated parent of the fork commit. The December 8 split changed the model files and the tests on the open pull requests."
         }
       ],
       "validation": [
@@ -546,7 +582,7 @@
       "upstream_refs": [
         {
           "url": "https://github.com/JuliaBayes/Wren.jl/pull/199",
-          "relation": "fixes"
+          "relation": "related"
         }
       ],
       "fix": {
@@ -560,15 +596,15 @@
             ]
           }
         ],
-        "why_together": "The existing #199 review commit contains the model repair and the corresponding numerical regression. It applies on the classical model base listed below."
+        "why_together": "The original classical-model commit groups the mixture, soil-carbon and inverse-gamma corrections with their numerical tests. The rewritten mixtures in #199 use LogExpFunctions. The fork retains its tie-safe helper and the zero-vector regression."
       },
       "depends_on": [],
       "requires": [
         {
           "name": "Classical PosteriorDB model definitions",
-          "repo": "JuliaBayes/Wren.jl",
+          "repo": "nsiccha/Wren.jl",
           "sha": "2a7f1b141c68c097f9a0ce7c98b8109d39114e12",
-          "why": "The models and their original regression suite were introduced on PR #199. Apply the correction on that model base, or take the complete PR."
+          "why": "Use the indicated parent of the fork commit. The December 8 split changed the model files and the tests on the open pull requests."
         }
       ],
       "validation": [
@@ -620,6 +656,10 @@
       "upstream_refs": [
         {
           "url": "https://github.com/JuliaBayes/Wren.jl/pull/199",
+          "relation": "related"
+        },
+        {
+          "url": "https://github.com/JuliaBayes/Wren.jl/pull/428",
           "relation": "fixes"
         }
       ],
@@ -634,15 +674,15 @@
             ]
           }
         ],
-        "why_together": "The existing #199 review commit contains the model repair and the corresponding numerical regression. It applies on the classical model base listed below."
+        "why_together": "The original classical-model commit groups the mixture, soil-carbon and inverse-gamma corrections with their numerical tests. The soil model moved out of #199. Draft #428 retains the rearranged exponentials."
       },
       "depends_on": [],
       "requires": [
         {
           "name": "Classical PosteriorDB model definitions",
-          "repo": "JuliaBayes/Wren.jl",
+          "repo": "nsiccha/Wren.jl",
           "sha": "2a7f1b141c68c097f9a0ce7c98b8109d39114e12",
-          "why": "The models and their original regression suite were introduced on PR #199. Apply the correction on that model base, or take the complete PR."
+          "why": "Use the indicated parent of the fork commit. The December 8 split changed the model files and the tests on the open pull requests."
         }
       ],
       "validation": [
@@ -694,7 +734,11 @@
       "upstream_refs": [
         {
           "url": "https://github.com/JuliaBayes/Wren.jl/pull/199",
-          "relation": "fixes"
+          "relation": "related"
+        },
+        {
+          "url": "https://github.com/JuliaBayes/Wren.jl/pull/428",
+          "relation": "related"
         },
         {
           "url": "https://github.com/JuliaBayes/Wren.jl/pull/234",
@@ -712,15 +756,15 @@
             ]
           }
         ],
-        "why_together": "The existing #199 review commit contains the model repair and the corresponding numerical regression. It applies on the classical model base listed below."
+        "why_together": "The original classical-model commit groups the mixture, soil-carbon and inverse-gamma corrections with their numerical tests. The split places the horseshoe models in #199 and both the surgical and motorcycle models in draft #428. Both branches use the native inverse-gamma prior."
       },
       "depends_on": [],
       "requires": [
         {
           "name": "Classical PosteriorDB model definitions",
-          "repo": "JuliaBayes/Wren.jl",
+          "repo": "nsiccha/Wren.jl",
           "sha": "2a7f1b141c68c097f9a0ce7c98b8109d39114e12",
-          "why": "The models and their original regression suite were introduced on PR #199. Apply the correction on that model base, or take the complete PR."
+          "why": "Use the indicated parent of the fork commit. The December 8 split changed the model files and the tests on the open pull requests."
         }
       ],
       "validation": [
@@ -790,15 +834,15 @@
             ]
           }
         ],
-        "why_together": "The single follow-up changes both MNIST prior sites and removes the special initialization in the regression suite."
+        "why_together": "The follow-up changes both MNIST prior sites and removes special initialization from the regression suite. The reduced #198 still uses two native inverse-gamma sites for MNIST."
       },
       "depends_on": [],
       "requires": [
         {
           "name": "MNIST model at the preceding discrete revision",
-          "repo": "JuliaBayes/Wren.jl",
+          "repo": "nsiccha/Wren.jl",
           "sha": "90fc99ca1a8093608ccf0a459068f90aa1f7fc06",
-          "why": "The follow-up applies on this revision of PR #198."
+          "why": "Use the indicated parent of the fork commit. The December 8 split changed the model files and the tests on the open pull requests."
         }
       ],
       "validation": [
@@ -864,7 +908,7 @@
             ]
           }
         ],
-        "why_together": "One commit on upstream main adds the counting wrapper, the two extras, their documentation, the Wren 0.1.1 changelog entry and the regression tests. On upstream main at d0f01ad it conflicts only in the version line of `Wren/Project.toml` and the changelog heading of `Wren/HISTORY.md`, since upstream has moved to Wren 0.2.2. The dogfood line keeps upstream's version and lists the change under Unreleased."
+        "why_together": "The counter, two per-draw extras, documentation and tests form one change. On main at 0be02ad the sampler code applies alongside the new progress backends. Only the Wren version and changelog conflict. The fork keeps upstream's 0.2.2 version and records the counts under Unreleased."
       },
       "depends_on": [],
       "requires": [],
@@ -886,6 +930,25 @@
           "result": "not-run",
           "julia": "1.13.1",
           "detail": "The sampler tests were not run on this revision. Checked here, within a focused run in which 36 of 36 assertions passed: the counting wrapper forwards the log density and its gradient unchanged and counts each gradient call exactly once. Upstream has not changed the sampler sources since the commit was validated on 27 November 2026."
+        },
+        {
+          "base": "ba79945ddb99047c7fc04940db7f9f4122b1d98e",
+          "tests": [
+            "GradientCounter forwarding and counts",
+            "Progress backends and synthetic per-draw statistics"
+          ],
+          "result": "passed",
+          "julia": "1.13.0",
+          "detail": "Seven calls returned the original gradients and advanced the counter exactly once each. With 20 total evaluations and 3, 5 and 1 retained steps, the running totals were 14, 19 and 20. Checked the disabled path and individual and tuple progress backends."
+        },
+        {
+          "base": "ba79945ddb99047c7fc04940db7f9f4122b1d98e",
+          "tests": [
+            "Wren/test/nuts.jl"
+          ],
+          "result": "not-run",
+          "julia": "1.13.0",
+          "detail": "No sampler or optimizer was run on this revision. The separate checks used synthetic tree statistics and direct density and gradient calls."
         }
       ]
     },
@@ -945,6 +1008,25 @@
           "result": "passed",
           "julia": "1.13.1",
           "detail": "Upstream's own PosteriorDB test file passed on upstream main at d0f01ad with both commits, 426 of 426 assertions. With the first commit alone, its smoke test of `prideprejudice_chapter-ldaK5` failed: the log density at the StableRNG(468) vector was Inf, while the same code with unit concentrations gave -259169.23 and a finite gradient. Both commits pass upstream's formatter check (JuliaFormatter 2.14.12). Julia 1.13.1, Enzyme 0.13.221, Plaice 0.1.6, PosteriorDB 0.7.1."
+        },
+        {
+          "base": "62cdfcba2bd08a2fb31de66142ddc9c176b7fedc",
+          "tests": [
+            "WrenCore/test/posteriordb.jl"
+          ],
+          "result": "passed",
+          "julia": "1.13.0",
+          "detail": "Upstream's own smoke suite passed 426 of 426 assertions on main at 0be02ad with only 2632f25 and 62cdfcb applied. Both commits passed JuliaFormatter 2.14.12."
+        },
+        {
+          "base": "ba79945ddb99047c7fc04940db7f9f4122b1d98e",
+          "tests": [
+            "WrenCore/test/posteriordb.jl (six LDA comparisons)",
+            "Registry construction and chapter prior check"
+          ],
+          "result": "passed",
+          "julia": "1.13.0",
+          "detail": "All 23 assertions passed. All 142 models constructed. The six LDA densities matched the reference formulas, with gradient comparisons for five. The chapter density matched concentrations of 0.1 and differed from unit concentrations. Enzyme 0.13.221, Plaice 0.1.6, PosteriorDB 0.7.2."
         }
       ]
     }
